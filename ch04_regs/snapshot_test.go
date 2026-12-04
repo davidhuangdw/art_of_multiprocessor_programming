@@ -34,8 +34,7 @@ func TestSnapshotInitialScan(t *testing.T) {
 	}
 }
 
-// TestSnapshotUpdateAndScan checks that Scan observes the latest value of
-// every register when there is no concurrency.
+// TestSnapshotUpdateAndScan checks Scan observes the latest sequential updates.
 func TestSnapshotUpdateAndScan(t *testing.T) {
 	const n = 3
 
@@ -58,8 +57,7 @@ func TestSnapshotUpdateAndScan(t *testing.T) {
 	}
 }
 
-// TestSnapshotScanReturnsCopy checks that mutating a returned scan cannot
-// change the snapshot object.
+// TestSnapshotScanReturnsCopy checks that mutating a returned scan does not affect state.
 func TestSnapshotScanReturnsCopy(t *testing.T) {
 	const n = 2
 
@@ -108,9 +106,7 @@ func assertPanics(t *testing.T, name string, fn func()) {
 	fn()
 }
 
-// TestWFSnapshotScanHelpBranch forces Scan's wait-free help path. A writer
-// publishes stamped values whose prevScan is a sentinel; once Scan observes
-// the same register move twice, it must return that stored snapshot.
+// TestWFSnapshotScanHelpBranch forces Scan's wait-free help path.
 func TestWFSnapshotScanHelpBranch(t *testing.T) {
 	const sentinel = -1
 	s := NewWFSnapshot(1)
@@ -150,10 +146,7 @@ func TestWFSnapshotScanHelpBranch(t *testing.T) {
 	t.Fatal("Scan() never took the help branch")
 }
 
-// TestSnapshotAtomicScan uses a single writer that updates every register in
-// increasing index order with the current round. If a scan sees register i at
-// round r, it must also see every register below i at round >= r. A torn scan
-// can therefore be detected without knowing the exact linearization point.
+// TestSnapshotAtomicScan checks that Scan never observes a torn state.
 func TestSnapshotAtomicScan(t *testing.T) {
 	const (
 		n       = 4
@@ -226,9 +219,7 @@ func TestSnapshotAtomicScan(t *testing.T) {
 	}
 }
 
-// TestSnapshotConcurrentUpdates checks that independent writers can update
-// registers concurrently while readers scan, and that each reader never
-// observes a register move backwards.
+// TestSnapshotConcurrentUpdates checks concurrent writers and monotonic readers.
 func TestSnapshotConcurrentUpdates(t *testing.T) {
 	const (
 		n       = 4

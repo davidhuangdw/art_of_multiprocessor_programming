@@ -2,14 +2,12 @@ package monitor
 
 import "sync"
 
-// ReadersWriter is the readers-writer lock from Chapter 8.
-// Any number of readers may hold the lock at once; a writer holds it alone.
-// writer-prefer
+// ReadersWriter is the writer-preferring readers-writer lock from Chapter 8.
 type ReadersWriter struct {
 	lock  sync.Locker
 	cond  *sync.Cond
-	reads int  // entered reads
-	write bool // exist undone write-req
+	reads int
+	write bool
 }
 
 // NewReadersWriter returns an unlocked readers-writer lock.
@@ -38,7 +36,7 @@ func (rw *ReadersWriter) ReadUnlock() {
 
 	rw.reads--
 	if rw.reads == 0 && rw.write {
-		rw.cond.Signal() // signal one single writer
+		rw.cond.Signal()
 	}
 }
 
@@ -61,5 +59,5 @@ func (rw *ReadersWriter) WriteUnlock() {
 	rw.lock.Lock()
 	defer rw.lock.Unlock()
 	rw.write = false
-	rw.cond.Broadcast() // broadcast all next-batch readers
+	rw.cond.Broadcast()
 }

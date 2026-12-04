@@ -23,13 +23,7 @@ func newENode(v int, nxt *eNode) *eNode {
 	return x
 }
 
-// LockFreeList is the lock-free sorted list from Chapter 9.
-//
-// A node's link is an immutable {removed, next} cell behind atomic.Pointer, so
-// "marked?" and "successor?" come from a single load — the Go stand-in for
-// AtomicMarkableReference. Every write publishes a fresh cell, so the cell
-// pointer doubles as a version and CAS cannot hit ABA. Traversal splices marked
-// nodes out as it walks, and that is what keeps the list lock-free.
+// LockFreeList is a lock-free sorted list using atomic {removed, next} cells.
 type LockFreeList struct {
 	head *eNode
 }
@@ -62,11 +56,9 @@ func (s *LockFreeList) Remove(v int) bool {
 		if cur.key != v {
 			return false
 		}
-		// mark cur as removed
 		if !cur.v.CompareAndSwap(cv, &eVersioned{next: cv.next, removed: true}) {
 			continue
 		}
-		// unlink: best effort, a later traversal finishes it
 		pre.v.CompareAndSwap(pv, &eVersioned{next: cv.next})
 		return true
 	}
@@ -88,9 +80,9 @@ Retry:
 		cur = pv.next
 		for {
 			cv = cur.v.Load()
-			if cv.removed { // snip: unlink the marked node
+			if cv.removed {
 				if !pre.v.CompareAndSwap(pv, &eVersioned{next: cv.next}) {
-					continue Retry // pre changed under us, walk again
+					continue Retry
 				}
 				cur = cv.next
 				continue

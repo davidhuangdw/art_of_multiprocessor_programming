@@ -6,18 +6,11 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// stampedCell names a queue node together with a version counter.
-//
-// A CAS replaces the whole cell, so pointer identity carries the version: that
-// is Go's stand-in for AtomicStampedReference, and it is what makes
-// "same pointer, different life" impossible to confuse. Chapter 9's
-// LockFreeList uses the same trick for its {removed, next} cells.
 type stampedCell struct {
 	stamp int
 	node  *sNode
 }
 
-// sNode is a queue node whose link is a stamped cell.
 type sNode struct {
 	v    int
 	next atomic.Pointer[stampedCell]
@@ -28,18 +21,13 @@ func newStampedPtr(stamp int, ptr *sNode) *stampedCell {
 }
 
 func stampedCAS(ptr *atomic.Pointer[stampedCell], old, new *stampedCell) bool {
-	if old == nil { // allow nil
+	if old == nil {
 		return ptr.CompareAndSwap(old, new)
 	}
 	return ptr.Load().stamp == old.stamp && ptr.CompareAndSwap(old, new)
 }
 
-// StampedQueue is the Michael-Scott queue with a stamped tail, the Chapter 10
-// answer to ABA.
-//
-// Go needs this only when nodes are recycled (a free list, a pool): a recycled
-// node whose address reappears together with the same successor would otherwise
-// let a stale CAS succeed on a queue that has moved on.
+// StampedQueue is the Michael-Scott queue with a stamped tail to prevent ABA.
 type StampedQueue struct {
 	head, tail atomic.Pointer[stampedCell]
 }
@@ -61,7 +49,7 @@ func (q *StampedQueue) Enqueue(v int) {
 		tail := tailPtr.node
 		nxt := tail.next.Load()
 		if nxt != nil {
-			stampedCAS(&q.tail, tailPtr, tail.next.Load()) // nonblocking: help forward tail
+			stampedCAS(&q.tail, tailPtr, tail.next.Load())
 			continue
 		}
 		add := newStampedPtr(tailPtr.stamp+1, &sNode{v: v})

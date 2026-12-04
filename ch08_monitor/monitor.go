@@ -1,5 +1,4 @@
-// Package monitor implements the monitor-based synchronization from
-// Chapter 8.
+// Package monitor implements the monitor-based synchronization from Chapter 8.
 package monitor
 
 import (
@@ -8,8 +7,7 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// SimpleMonitor is a monitor built from a blocking mutex plus condition
-// variables.
+// SimpleMonitor is a monitor built from a mutex and condition variables.
 type SimpleMonitor struct {
 	lock sync.Locker
 }

@@ -13,10 +13,7 @@ type cNode struct {
 	next *cNode
 }
 
-// CoarseList is the coarse-grained sorted list from Chapter 9.
-//
-// A single mutex guards the whole list, so every operation is sequential and
-// trivially linearizable — but nothing runs concurrently.
+// CoarseList is a coarse-grained sorted list guarded by a single mutex.
 type CoarseList struct {
 	head *cNode
 	lock sync.Mutex

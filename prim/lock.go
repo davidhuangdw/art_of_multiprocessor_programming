@@ -8,10 +8,6 @@ type Lock interface {
 }
 
 // ThreadLock is the thread-indexed mutex interface used in Chapter 2.
-//
-// Each caller owns a fixed thread index in [0, n). The lock must be used with
-// that index for every call; passing a different index for the same goroutine
-// breaks the algorithm's invariants.
 type ThreadLock interface {
 	Lock(i int)
 	Unlock(i int)

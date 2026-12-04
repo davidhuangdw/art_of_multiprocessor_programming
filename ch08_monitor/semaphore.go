@@ -3,9 +3,6 @@ package monitor
 import "sync"
 
 // Semaphore is the counting semaphore from Chapter 8.
-//
-// Acquire takes a permit, blocking while none is available; Release returns
-// one. A semaphore with one permit behaves like a mutex.
 type Semaphore struct {
 	permits int
 	lock    sync.Locker

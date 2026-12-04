@@ -2,13 +2,7 @@ package list
 
 import "github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 
-// LazyList is the lazy sorted list from Chapter 9.
-//
-// A node is physically removed only after it has been logically removed: the
-// marked flag is set under the node's lock, and a Remove that finds a marked
-// node knows somebody else already deleted it. Contains walks without locking.
-
-// idea: 'marked' flag to know 'been removed before really locked'
+// LazyList is a lazy sorted list that marks nodes logically removed before unlinking.
 type LazyList struct {
 	*OptimisticList
 }
@@ -48,7 +42,7 @@ func (s *LazyList) Remove(v int) bool {
 // Contains reports whether v is present.
 func (s *LazyList) Contains(v int) bool {
 	_, cur := s.traverseWithoutLock(v)
-	return !cur.removed.Load() && cur.key == v // check 'removed' in case allow remove() not always physicaly remove
+	return !cur.removed.Load() && cur.key == v
 }
 
 func (s *LazyList) traverseTillSucc(v int) (pre, cur *oNode) {
@@ -56,8 +50,7 @@ func (s *LazyList) traverseTillSucc(v int) (pre, cur *oNode) {
 	pre.Lock()
 	cur.Lock()
 	for {
-		if !pre.removed.Load() && !cur.removed.Load() && pre.next.Load() == cur { // validate reachable
-			// careful: need pre.next==cur to avoid insert between
+		if !pre.removed.Load() && !cur.removed.Load() && pre.next.Load() == cur {
 			return pre, cur
 		}
 

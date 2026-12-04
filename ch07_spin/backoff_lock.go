@@ -27,10 +27,10 @@ func (l *BackoffLock) Lock() {
 	for {
 		for l.busy.Load() {
 		}
-		if !l.busy.Swap(true) { // succeed
+		if !l.busy.Swap(true) {
 			return
 		}
-		b.Backoff() // backoff for each Swap()
+		b.Backoff()
 	}
 }
 

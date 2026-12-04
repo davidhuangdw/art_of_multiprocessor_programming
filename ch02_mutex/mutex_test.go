@@ -7,8 +7,7 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// TestMutualExclusion checks that no two goroutines are ever inside the
-// critical section at the same time, and that every attempt completes.
+// TestMutualExclusion verifies mutual exclusion and completion.
 func TestMutualExclusion(t *testing.T) {
 	cases := []struct {
 		name string
@@ -41,10 +40,7 @@ func TestMutualExclusion(t *testing.T) {
 	}
 }
 
-// TestBakeryCounter is the data-race half of the proof: counter is an
-// ordinary int protected only by the lock. Run with `go test -race`; any
-// missing synchronization or lost update shows up as a race report or a
-// short count.
+// TestBakeryCounter verifies mutual exclusion via an unprotected counter under -race.
 func TestBakeryCounter(t *testing.T) {
 	const (
 		n     = 8

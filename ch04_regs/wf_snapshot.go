@@ -43,25 +43,25 @@ func (s *WFSnapshot) Update(i, v int) {
 
 // Scan returns an atomic snapshot of all n registers.
 func (s *WFSnapshot) Scan() []int {
-	oldCopy, newCopy := s.collect(), s.collect()
+	cur := s.collect()
 	changed := make([]bool, s.n)
-ReCompare:
+retry:
 	for {
 		for i := range s.n {
-			if oldCopy[i].Stamp != newCopy[i].Stamp {
-				if changed[i] { // changed again
-					// prevScan(of update) happened fully in this scan()'s time interval => valid to reuse
-					return slices.Clone(newCopy[i].Value.prevScan)
+			if v := s.regs[i].Load(); v.Stamp != cur[i].Stamp {
+				if changed[i] {
+					// Register moved twice during this Scan, so its prevScan is a valid snapshot.
+					return slices.Clone(v.Value.prevScan)
 				} else {
+					cur[i] = v
 					changed[i] = true
-					oldCopy, newCopy = newCopy, s.collect()
-					continue ReCompare
+					continue retry
 				}
 			}
 		}
-		// twice copies are equal => valid snapshot to return
+
 		res := make([]int, s.n)
-		for i, d := range newCopy {
+		for i, d := range cur {
 			res[i] = d.Value.val
 		}
 		return res

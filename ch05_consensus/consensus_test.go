@@ -37,8 +37,7 @@ func TestConsensusSingleCaller(t *testing.T) {
 	}
 }
 
-// TestConsensusAgreement checks agreement, validity, and that every Decide
-// call completes (the protocol is wait-free).
+// TestConsensusAgreement checks agreement, validity, and wait-free completion.
 func TestConsensusAgreement(t *testing.T) {
 	for _, tc := range consensusFactories() {
 		t.Run(tc.name, func(t *testing.T) {

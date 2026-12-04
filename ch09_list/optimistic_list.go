@@ -8,25 +8,16 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// OptimisticList is the optimistic sorted list from Chapter 9.
-//
-// Traversal is lock-free (nodes the traversal passes become stale at any
-// moment, which is harmless because nothing is written yet). Add/Remove then
-// lock pre and cur, re-traverse from head and validate that pre is still the
-// predecessor of cur; only then do they splice. Retrying on a failed validation
-// is what makes the operations linearizable.
-//
-// idea: improve fine-lock that don't lock any during the long traverse
-// by: in critical-zone(lock both nodes) check again 'prev reachable & point to cur'
+// OptimisticList is an optimistic sorted list that traverses without locking and validates under locks.
 type oNode struct {
-	key  int                   // not must atomic now, since oNode.next.Store() will help release key's visible
-	next atomic.Pointer[oNode] // atomic for without-lock traverse/read, no atomic leads to read initial 'nil'
+	key  int
+	next atomic.Pointer[oNode]
 	sync.Mutex
-	removed atomic.Bool // only used by LazyList; immutable in this file
+	removed atomic.Bool // only used by LazyList
 }
 
 func newONode(key int, nxt *oNode) *oNode {
-	res := &oNode{key: key} // key is written before publication, so it needs no atomic
+	res := &oNode{key: key}
 	res.next.Store(nxt)
 	return res
 }
@@ -80,8 +71,8 @@ func (s *OptimisticList) traverseTillSucc(v int) (pre, cur *oNode) {
 	pre.Lock()
 	cur.Lock()
 	for {
-		_pre, _cur := s.traverseWithoutLock(v) // again during locked pre&cur
-		if pre == _pre && cur == _cur {        // validate
+		_pre, _cur := s.traverseWithoutLock(v)
+		if pre == _pre && cur == _cur {
 			return pre, cur
 		}
 		cur.Unlock()

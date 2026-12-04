@@ -3,9 +3,6 @@ package monitor
 import "sync"
 
 // BoundedQueue is the producer-consumer buffer from Chapter 8.
-//
-// Put blocks while the queue is full and Get blocks while it is empty; both
-// wait on condition variables of an internal monitor.
 type BoundedQueue struct {
 	capacity          int
 	items             []int
@@ -30,7 +27,7 @@ func (q *BoundedQueue) Put(v int) {
 	q.lock.Lock()
 	defer q.lock.Unlock()
 
-	for q.count >= q.capacity { // need loop check: maybe poped by other before awake
+	for q.count >= q.capacity {
 		q.notFull.Wait()
 	}
 	q.items[(q.head+q.count)%q.capacity] = v

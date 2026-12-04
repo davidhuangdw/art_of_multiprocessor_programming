@@ -34,9 +34,7 @@ func stackFactories() []stackFactory {
 	}
 }
 
-// reporter collects failures from worker goroutines, which must never touch
-// testing.T: a goroutine outliving its test would panic with "Fail in goroutine
-// after test has completed".
+// reporter collects failures from worker goroutines without touching testing.T.
 type reporter struct {
 	mu    sync.Mutex
 	notes []string
@@ -48,7 +46,6 @@ func (r *reporter) addf(format string, args ...any) {
 	r.notes = append(r.notes, fmt.Sprintf(format, args...))
 }
 
-// worker runs fn, turning a panic into a note instead of killing the binary.
 func (r *reporter) worker(fn func()) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -68,8 +65,6 @@ func (r *reporter) report(t *testing.T) {
 	}
 }
 
-// withinDeadline runs body in the background and reports whether it finished in
-// time, so a deadlock fails fast instead of hitting the `go test` timeout.
 func withinDeadline(r *reporter, body func()) bool {
 	done := make(chan struct{})
 	go func() {
@@ -85,8 +80,6 @@ func withinDeadline(r *reporter, body func()) bool {
 	}
 }
 
-// safeCall is a goroutine whose panic is captured rather than propagated: a stub
-// panics, and that must fail one test instead of killing the binary.
 type safeCall struct {
 	done chan struct{}
 	err  error
@@ -106,7 +99,6 @@ func goSafe(fn func()) *safeCall {
 	return c
 }
 
-// returned reports whether the call has already finished.
 func (c *safeCall) returned() bool {
 	select {
 	case <-c.done:
@@ -116,7 +108,6 @@ func (c *safeCall) returned() bool {
 	}
 }
 
-// wait blocks until the call finishes, reporting a panic or a timeout.
 func (c *safeCall) wait(t *testing.T, d time.Duration, timeoutMsg string) {
 	t.Helper()
 
@@ -134,7 +125,7 @@ func (c *safeCall) wait(t *testing.T, d time.Duration, timeoutMsg string) {
 func TestStackSequential(t *testing.T) {
 	for _, tc := range stackFactories() {
 		t.Run(tc.name, func(t *testing.T) {
-			defer check.Recover(t) // a stub panics: fail this case, keep the rest
+			defer check.Recover(t)
 
 			s := tc.new()
 
@@ -159,7 +150,7 @@ func TestStackSequential(t *testing.T) {
 				t.Fatalf("Pop() = (%d, true) after draining the stack", v)
 			}
 
-			s.Push(1) // still usable after being drained
+			s.Push(1)
 			if got, ok := s.Pop(); !ok || got != 1 {
 				t.Fatalf("Pop() = (%d, %v), want (1, true)", got, ok)
 			}
@@ -167,8 +158,7 @@ func TestStackSequential(t *testing.T) {
 	}
 }
 
-// TestStackLIFOWithDepth checks the LIFO discipline at depth: a stack that is
-// filled and then drained must yield exactly the reverse order.
+// TestStackLIFOWithDepth checks LIFO order at depth.
 func TestStackLIFOWithDepth(t *testing.T) {
 	const n = 500
 
@@ -197,10 +187,7 @@ func TestStackLIFOWithDepth(t *testing.T) {
 	}
 }
 
-// TestStackSingleProducerConsumerNoLoss checks a concurrent pusher/popper pair:
-// every value must come out exactly once. Order is deliberately not asserted
-// here — a pop can return a value pushed after the previous pop, so the sequence
-// is free to ascend.
+// TestStackSingleProducerConsumerNoLoss checks that a concurrent pusher/popper pair loses no values.
 func TestStackSingleProducerConsumerNoLoss(t *testing.T) {
 	const n = 500
 
@@ -252,8 +239,7 @@ func TestStackSingleProducerConsumerNoLoss(t *testing.T) {
 	}
 }
 
-// TestStackConcurrentNoLoss runs several pushers and poppers at once: every
-// value must come out exactly once, and none may be invented.
+// TestStackConcurrentNoLoss checks that concurrent pushers and poppers neither lose nor invent values.
 func TestStackConcurrentNoLoss(t *testing.T) {
 	const pushers, perPusher = stressThreads, stressPerThread
 	const poppers = stressThreads
@@ -293,8 +279,6 @@ func TestStackConcurrentNoLoss(t *testing.T) {
 								if !ok {
 									select {
 									case <-pushed:
-										// Nothing can arrive any more: the rest
-										// has been lost.
 										time.Sleep(shortTimeout)
 										if got < quota[p] {
 											r.addf("popped %d of %d values: lost", got, quota[p])
@@ -355,8 +339,7 @@ func TestStackConcurrentNoLoss(t *testing.T) {
 	}
 }
 
-// TestExchangerPair checks that two callers swap: the popper gets the pusher's
-// value, the pusher gets the popper's nil payload.
+// TestExchangerPair checks that a pusher and popper swap payloads.
 func TestExchangerPair(t *testing.T) {
 	defer check.Recover(t)
 
@@ -381,7 +364,7 @@ func TestExchangerPair(t *testing.T) {
 	push.wait(t, stressTimeout, "pusher never returned")
 	pop.wait(t, stressTimeout, "popper never returned")
 	if push.err != nil || pop.err != nil {
-		return // wait already failed the test
+		return
 	}
 
 	if res := <-popped; !res.ok || res.got == nil || *res.got != value {
@@ -394,8 +377,7 @@ func TestExchangerPair(t *testing.T) {
 	}
 }
 
-// TestExchangerTimeout checks that a lone caller gives up and leaves nothing
-// behind: the book's withdrawn WAITING slot must return to EMPTY.
+// TestExchangerTimeout checks that a timed-out Exchange leaves the slot empty.
 func TestExchangerTimeout(t *testing.T) {
 	defer check.Recover(t)
 
@@ -410,9 +392,7 @@ func TestExchangerTimeout(t *testing.T) {
 	}
 }
 
-// TestExchangerTinyTimeout checks a timeout shorter than one scheduling round:
-// the wait loop never runs, so withdrawing must not depend on anything the loop
-// observed.
+// TestExchangerTinyTimeout checks withdrawing when the wait loop never runs.
 func TestExchangerTinyTimeout(t *testing.T) {
 	defer check.Recover(t)
 
@@ -425,8 +405,7 @@ func TestExchangerTinyTimeout(t *testing.T) {
 	}
 }
 
-// TestExchangerReusableAfterTimeout checks that a timed-out exchange does not
-// wedge the exchanger: a later pair must still swap.
+// TestExchangerReusableAfterTimeout checks that an exchanger still pairs after a timeout.
 func TestExchangerReusableAfterTimeout(t *testing.T) {
 	defer check.Recover(t)
 
@@ -463,10 +442,7 @@ func TestExchangerReusableAfterTimeout(t *testing.T) {
 	}
 }
 
-// TestExchangerConservesPayloads checks the exchanger's real contract: it swaps
-// any two callers, so every payload offered must come out exactly once. It does
-// not care about kinds — deciding that two pushers must fall back is the stack's
-// job, not the exchanger's.
+// TestExchangerConservesPayloads checks that concurrent exchanges neither drop nor duplicate payloads.
 func TestExchangerConservesPayloads(t *testing.T) {
 	defer check.Recover(t)
 
@@ -537,8 +513,7 @@ func TestExchangerConservesPayloads(t *testing.T) {
 	}
 }
 
-// TestEliminationArrayPair checks the array path with a single slot, where a
-// partner is guaranteed to land on the same exchanger.
+// TestEliminationArrayPair checks that two callers pair on a single-slot array.
 func TestEliminationArrayPair(t *testing.T) {
 	defer check.Recover(t)
 
@@ -568,8 +543,7 @@ func TestEliminationArrayPair(t *testing.T) {
 	}
 }
 
-// TestEliminationArrayLoneVisit checks that visiting a wide array alone times
-// out instead of hanging, and that the array stays usable.
+// TestEliminationArrayLoneVisit checks that a lone Visit times out and leaves the array usable.
 func TestEliminationArrayLoneVisit(t *testing.T) {
 	defer check.Recover(t)
 
@@ -582,16 +556,7 @@ func TestEliminationArrayLoneVisit(t *testing.T) {
 	}
 }
 
-// TestEliminationStackHandoff checks the property that makes this stack
-// different from a plain Treiber stack: under contention, push/pop pairs are
-// served by the arena instead of the shared top.
-//
-// Two things make this awkward to pin. The stack is tried first (as in the book),
-// so elimination only fires once a CAS on top actually fails — with one or two Ps
-// goroutines barely interleave inside a CAS and the count stays at 0, hence the
-// skip. And which of several contended runs happens to produce a pairing is up to
-// the scheduler (measured 6..222 pairings per run), so the workload is repeated
-// until one does rather than relying on a single lucky schedule.
+// TestEliminationStackHandoff checks that push/pop pairs are served by the arena under contention.
 func TestEliminationStackHandoff(t *testing.T) {
 	defer check.Recover(t)
 
@@ -607,7 +572,7 @@ func TestEliminationStackHandoff(t *testing.T) {
 	total := threads * perThr
 
 	for attempt := 0; attempt < attempts; attempt++ {
-		s := newEliminationStack(1) // one slot: a rendezvous is likely once both sides visit
+		s := newEliminationStack(1)
 		var r reporter
 		seen := make(map[int]int, total)
 		var mu sync.Mutex
@@ -654,16 +619,13 @@ func TestEliminationStackHandoff(t *testing.T) {
 		}
 
 		if s.eliminated.Load() > 0 {
-			return // the arena served at least one pair: the path is wired up
+			return
 		}
 	}
 	t.Fatalf("after %d contended runs no push/pop pair was served by the elimination array", attempts)
 }
 
-// TestPairingRule pins the elimination rule deterministically: an arena handoff
-// completes an operation only against the opposite kind. Getting this wrong
-// either drops a value (a push that "succeeds" against another pusher) or invents
-// one (a pop that "succeeds" against another popper).
+// TestPairingRule checks that arena handoffs only complete against the opposite operation.
 func TestPairingRule(t *testing.T) {
 	defer check.Recover(t)
 
@@ -682,18 +644,10 @@ func TestPairingRule(t *testing.T) {
 	}
 }
 
-// TestEliminationStackConcurrentPushesNoLoss checks the push side of the pairing
-// rule: when two pushers meet in the arena, *both* must fall back to the stack.
-// Accepting any pairing as success would drop one of the two values.
-//
-// Only concurrent pushes can catch that: a lone push succeeds on the stack CAS
-// and never visits the arena, so the same-kind path needs contention to happen.
+// TestEliminationStackConcurrentPushesNoLoss checks that concurrent pushes fall back without dropping values.
 func TestEliminationStackConcurrentPushesNoLoss(t *testing.T) {
 	defer check.Recover(t)
 
-	// More goroutines than Ps on purpose: the same-kind pairing only happens once
-	// stack CASes start failing, and measured loss under this shape is in the
-	// hundreds, versus a handful at 8 goroutines.
 	const (
 		pushers = 16
 		perThr  = 300
@@ -746,8 +700,7 @@ func TestEliminationStackConcurrentPushesNoLoss(t *testing.T) {
 	}
 }
 
-// TestEliminationStackConcurrentPopsNoInvention checks the pop side of the same
-// rule: two poppers that meet must both fall back, never hand each other a nil.
+// TestEliminationStackConcurrentPopsNoInvention checks that concurrent pops fall back without inventing values.
 func TestEliminationStackConcurrentPopsNoInvention(t *testing.T) {
 	defer check.Recover(t)
 

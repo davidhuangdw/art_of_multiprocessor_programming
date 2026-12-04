@@ -50,8 +50,7 @@ func waitForValue(t *testing.T, v *atomic.Int64, want int64, what string) {
 	t.Fatalf("%s: got %d, want %d", what, v.Load(), want)
 }
 
-// TestMonitorMutualExclusion checks that the monitor really excludes and that
-// the protected counter keeps every update.
+// TestMonitorMutualExclusion checks mutual exclusion and counter updates.
 func TestMonitorMutualExclusion(t *testing.T) {
 	const iters = 500
 
@@ -75,8 +74,7 @@ func TestMonitorMutualExclusion(t *testing.T) {
 	}
 }
 
-// TestMonitorSignalWakesOne checks Signal/All semantics: Signal releases
-// exactly one waiter, SignalAll releases the rest.
+// TestMonitorSignalWakesOne checks Signal and SignalAll semantics.
 func TestMonitorSignalWakesOne(t *testing.T) {
 	const waiters = 3
 
@@ -84,7 +82,7 @@ func TestMonitorSignalWakesOne(t *testing.T) {
 	cond := m.NewCondition()
 
 	var queued, entered atomic.Int64
-	permit := 0 // guarded by m
+	permit := 0
 
 	var wg sync.WaitGroup
 	wg.Add(waiters)
@@ -110,7 +108,7 @@ func TestMonitorSignalWakesOne(t *testing.T) {
 	m.Unlock()
 
 	waitForValue(t, &entered, 1, "waiters released by Signal")
-	time.Sleep(blockedProbe) // give a broken SignalAll-like wake-up time to show
+	time.Sleep(blockedProbe)
 	if got := entered.Load(); got != 1 {
 		t.Fatalf("Signal released %d waiters, want 1", got)
 	}
@@ -124,8 +122,7 @@ func TestMonitorSignalWakesOne(t *testing.T) {
 	wg.Wait()
 }
 
-// TestMonitorAwaitReleasesLock checks that a waiter does not hold the monitor
-// while parked: another goroutine must be able to enter meanwhile.
+// TestMonitorAwaitReleasesLock checks that Await releases the monitor while parked.
 func TestMonitorAwaitReleasesLock(t *testing.T) {
 	m := NewSimpleMonitor()
 	cond := m.NewCondition()
@@ -139,7 +136,6 @@ func TestMonitorAwaitReleasesLock(t *testing.T) {
 	}()
 	<-parked
 
-	// While the first goroutine is parked, the monitor must be free.
 	done := make(chan struct{})
 	go func() {
 		m.Lock()
@@ -153,8 +149,7 @@ func TestMonitorAwaitReleasesLock(t *testing.T) {
 	m.Unlock()
 }
 
-// TestBoundedQueue checks the producer-consumer buffer: nothing is lost or
-// duplicated, and producers block instead of overrunning the capacity.
+// TestBoundedQueue checks producer-consumer correctness.
 func TestBoundedQueue(t *testing.T) {
 	const (
 		capacity  = 4
@@ -203,8 +198,7 @@ func TestBoundedQueue(t *testing.T) {
 	}
 }
 
-// TestReadersWriterOverlap checks that readers share the lock and that a
-// writer is excluded from it.
+// TestReadersWriterOverlap checks that readers share the lock and writers are excluded.
 func TestReadersWriterOverlap(t *testing.T) {
 	const readers = 2
 
@@ -245,8 +239,7 @@ func TestReadersWriterOverlap(t *testing.T) {
 	waitFor(t, writerIn, "writer after the readers released")
 }
 
-// TestReadersWriterStress checks the read-lock invariant: a value cannot change
-// between two reads taken while the same reader holds the lock.
+// TestReadersWriterStress checks the read-lock invariant under contention.
 func TestReadersWriterStress(t *testing.T) {
 	const (
 		readers = 4
@@ -255,7 +248,7 @@ func TestReadersWriterStress(t *testing.T) {
 	)
 
 	rw := NewReadersWriter()
-	value := 0 // guarded by rw
+	value := 0
 
 	check.StressTimeout(t, stressTimeout, readers+writers, iters, func(g int) {
 		if g < readers {
@@ -288,13 +281,12 @@ func assertPanics(t *testing.T, what string, fn func()) {
 	fn()
 }
 
-// TestReentrantLockReentrant checks that the same owner can re-enter and that
-// other owners only get in after the last matching Unlock.
+// TestReentrantLockReentrant checks re-entry by the same owner and exclusion of others.
 func TestReentrantLockReentrant(t *testing.T) {
 	l := NewSimpleReentrantLock()
 
 	l.Lock(0)
-	l.Lock(0) // must not block
+	l.Lock(0)
 	l.Lock(0)
 
 	other := make(chan struct{})
@@ -313,8 +305,7 @@ func TestReentrantLockReentrant(t *testing.T) {
 	waitFor(t, other, "second owner after the last Unlock")
 }
 
-// TestReentrantLockMutualExclusion checks the lock under contention: every
-// goroutine re-enters once, and the counter sees every update.
+// TestReentrantLockMutualExclusion checks re-entrant locking under contention.
 func TestReentrantLockMutualExclusion(t *testing.T) {
 	const iters = 500
 
@@ -326,7 +317,7 @@ func TestReentrantLockMutualExclusion(t *testing.T) {
 		l.Lock(g)
 		crit.Enter()
 		counter++
-		l.Lock(g) // re-entrant
+		l.Lock(g)
 		counter++
 		l.Unlock(g)
 		crit.Leave()
@@ -345,7 +336,7 @@ func TestReentrantLockWrongOwner(t *testing.T) {
 
 	assertPanics(t, "Unlock by a non-owner", func() { l.Unlock(1) })
 
-	l.Unlock(0) // the failed Unlock must not have changed the state
+	l.Unlock(0)
 }
 
 // TestSemaphoreActsAsMutex checks that a one-permit semaphore is a mutex.
@@ -369,8 +360,7 @@ func TestSemaphoreActsAsMutex(t *testing.T) {
 	}
 }
 
-// TestSemaphoreLimit checks that at most `permits` goroutines hold the
-// semaphore at the same time.
+// TestSemaphoreLimit checks that at most permits goroutines hold the semaphore.
 func TestSemaphoreLimit(t *testing.T) {
 	const (
 		permits = 3
@@ -388,7 +378,7 @@ func TestSemaphoreLimit(t *testing.T) {
 				break
 			}
 		}
-		time.Sleep(20 * time.Microsecond) // hold long enough to overlap
+		time.Sleep(20 * time.Microsecond)
 		inside.Add(-1)
 		s.Release()
 	})
@@ -401,8 +391,7 @@ func TestSemaphoreLimit(t *testing.T) {
 	}
 }
 
-// TestSemaphoreReleaseWakesWaiter checks that Release hands a permit to a
-// blocked Acquirer.
+// TestSemaphoreReleaseWakesWaiter checks that Release wakes a blocked Acquirer.
 func TestSemaphoreReleaseWakesWaiter(t *testing.T) {
 	s := NewSemaphore(1)
 	s.Acquire()
@@ -419,8 +408,7 @@ func TestSemaphoreReleaseWakesWaiter(t *testing.T) {
 	waitFor(t, done, "Acquire after Release")
 }
 
-// TestBoundedQueueFIFO checks the ring buffer: items come out in order and the
-// head wraps around correctly after several fill/drain rounds.
+// TestBoundedQueueFIFO checks FIFO ordering and ring-buffer wraparound.
 func TestBoundedQueueFIFO(t *testing.T) {
 	const (
 		capacity = 2
@@ -440,12 +428,11 @@ func TestBoundedQueueFIFO(t *testing.T) {
 	}
 }
 
-// TestReadersWriterWriterNotJumped checks the writer-preference property: once
-// a writer is waiting, a later reader must not slip in ahead of it.
+// TestReadersWriterWriterNotJumped checks writer preference.
 func TestReadersWriterWriterNotJumped(t *testing.T) {
 	rw := NewReadersWriter()
 
-	rw.ReadLock() // this goroutine holds a read lock
+	rw.ReadLock()
 
 	writerIn := make(chan struct{})
 	writerRelease := make(chan struct{})
@@ -455,7 +442,7 @@ func TestReadersWriterWriterNotJumped(t *testing.T) {
 		<-writerRelease
 		rw.WriteUnlock()
 	}()
-	time.Sleep(queueDelay) // let the writer queue and raise its flag
+	time.Sleep(queueDelay)
 
 	readerIn := make(chan struct{})
 	readerRelease := make(chan struct{})
@@ -467,7 +454,7 @@ func TestReadersWriterWriterNotJumped(t *testing.T) {
 	}()
 	time.Sleep(queueDelay)
 
-	rw.ReadUnlock() // the queued writer must win from here on
+	rw.ReadUnlock()
 
 	waitFor(t, writerIn, "writer after the last reader left")
 	expectBlocked(t, readerIn, "reader that arrived after the writer")
@@ -477,8 +464,7 @@ func TestReadersWriterWriterNotJumped(t *testing.T) {
 	close(readerRelease)
 }
 
-// TestReentrantLockOverUnlock checks that releasing an unlocked lock panics and
-// leaves the lock usable.
+// TestReentrantLockOverUnlock checks that unlocking an unlocked lock panics.
 func TestReentrantLockOverUnlock(t *testing.T) {
 	l := NewSimpleReentrantLock()
 	l.Lock(0)
@@ -499,8 +485,7 @@ func TestReentrantLockOverUnlock(t *testing.T) {
 	waitFor(t, other, "second owner after the holder released")
 }
 
-// TestSemaphoreZeroPermits checks the acquire/release handshake: with no
-// permits an Acquirer blocks until somebody releases one.
+// TestSemaphoreZeroPermits checks blocking on Acquire when permits == 0.
 func TestSemaphoreZeroPermits(t *testing.T) {
 	s := NewSemaphore(0)
 
@@ -516,8 +501,6 @@ func TestSemaphoreZeroPermits(t *testing.T) {
 	waitFor(t, acquired, "Acquire after Release")
 }
 
-// rwLock is the shape shared by ReadersWriter and FifoReadersWriter, so the
-// same assertions can be run against both.
 type rwLock interface {
 	ReadLock()
 	ReadUnlock()
@@ -525,18 +508,11 @@ type rwLock interface {
 	WriteUnlock()
 }
 
-// FifoReadersWriter is only *approximately* FIFO: readers admitted together
-// are unordered and overlap, a reader arriving after a queued writer waits for
-// it, and writers keep arrival order among themselves. The boundary between a
-// reader that is already waiting and the writer queued after it is deliberately
-// unspecified, so the tests below never assert that order.
-//
-// TestFifoReadersWriterNoBarge checks the guarantee it does make: a reader
-// queued behind a writer cannot enter before that writer finishes.
+// TestFifoReadersWriterNoBarge checks that a reader queued behind a writer waits for it.
 func TestFifoReadersWriterNoBarge(t *testing.T) {
 	var rw rwLock = NewFifoReadersWriter()
 
-	rw.WriteLock() // W0 holds, so the queues below are built deterministically
+	rw.WriteLock()
 
 	writerIn := make(chan struct{})
 	writerRelease := make(chan struct{})
@@ -558,7 +534,7 @@ func TestFifoReadersWriterNoBarge(t *testing.T) {
 	}()
 	time.Sleep(queueDelay)
 
-	rw.WriteUnlock() // W0 leaves: the queued writer runs first, the reader waits
+	rw.WriteUnlock()
 
 	waitFor(t, writerIn, "writer queued before the reader")
 	expectBlocked(t, readerIn, "reader queued after the writer")
@@ -568,13 +544,12 @@ func TestFifoReadersWriterNoBarge(t *testing.T) {
 	close(readerRelease)
 }
 
-// TestFifoReadersWriterBatchReadersShare checks the batch half of the contract:
-// readers admitted together hold the lock concurrently, in any order.
+// TestFifoReadersWriterBatchReadersShare checks that batched readers hold the lock concurrently.
 func TestFifoReadersWriterBatchReadersShare(t *testing.T) {
 	const readers = 3
 
 	var rw rwLock = NewFifoReadersWriter()
-	rw.WriteLock() // hold the lock so all readers queue in the same batch
+	rw.WriteLock()
 
 	inside := make(chan struct{}, readers)
 	release := make(chan struct{})
@@ -608,7 +583,7 @@ func TestFifoReadersWriterStress(t *testing.T) {
 	)
 
 	var rw rwLock = NewFifoReadersWriter()
-	value := 0 // guarded by rw
+	value := 0
 
 	check.StressTimeout(t, stressTimeout, readers+writers, iters, func(g int) {
 		if g < readers {

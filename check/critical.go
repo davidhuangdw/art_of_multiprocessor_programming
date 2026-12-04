@@ -5,13 +5,7 @@ import (
 	"testing"
 )
 
-// Critical tracks how many goroutines are inside a critical section and
-// reports a test error as soon as more than one is observed at the same time.
-//
-// It is intentionally cheap and only detects overlap; it cannot prove
-// absence of mutual-exclusion violations. Pair it with `go test -race` and
-// with an invariant test (for example a plain counter that must equal the
-// expected total).
+// Critical tracks goroutines inside a critical section and fails the test on overlap.
 type Critical struct {
 	tb      testing.TB
 	inside  atomic.Int64

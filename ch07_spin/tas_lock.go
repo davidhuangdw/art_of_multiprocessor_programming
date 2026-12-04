@@ -18,7 +18,7 @@ func NewTASLock() *TASLock {
 
 // Lock acquires the lock, spinning until it succeeds.
 func (l *TASLock) Lock() {
-	for l.busy.Swap(true) { // just getAndSet(), no need CAS()
+	for l.busy.Swap(true) {
 	}
 }
 

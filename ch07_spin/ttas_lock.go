@@ -18,7 +18,7 @@ func NewTTASLock() *TTASLock {
 
 // Lock acquires the lock, spinning until it succeeds.
 func (l *TTASLock) Lock() {
-	for l.busy.Load() || l.busy.Swap(true) { // wait if busy or failed to acquire
+	for l.busy.Load() || l.busy.Swap(true) {
 	}
 }
 

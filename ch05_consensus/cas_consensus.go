@@ -7,9 +7,7 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// CASConsensus is the wait-free consensus protocol built on CAS.
-//
-// Each participating goroutine must call Decide exactly once.
+// CASConsensus is wait-free consensus built on CAS; each goroutine calls Decide once.
 type CASConsensus[T any] struct {
 	ptr atomic.Pointer[T]
 }

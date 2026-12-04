@@ -7,8 +7,6 @@ import (
 )
 
 // AndersonQueueLock is the array-based queue lock from Chapter 7.
-//
-// Each caller owns a fixed thread index in [0, n).
 type AndersonQueueLock struct {
 	n    int
 	tail atomic.Int64
@@ -20,7 +18,7 @@ type AndersonQueueLock struct {
 func NewAndersonQueueLock(n int) *AndersonQueueLock {
 	validateThreads(n)
 	que := make([]atomic.Bool, n)
-	que[0].Store(true) // allow the first
+	que[0].Store(true)
 	return &AndersonQueueLock{
 		n:   n,
 		que: que,
@@ -39,8 +37,8 @@ func (l *AndersonQueueLock) Lock(i int) {
 // Unlock releases the lock held by thread i.
 func (l *AndersonQueueLock) Unlock(i int) {
 	me := l.ind[i]
-	l.que[me].Store(false)        // cleanup
-	l.que[(me+1)%l.n].Store(true) // then unlock next
+	l.que[me].Store(false)
+	l.que[(me+1)%l.n].Store(true)
 }
 
 var _ prim.ThreadLock = (*AndersonQueueLock)(nil)

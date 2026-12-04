@@ -8,14 +8,11 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// stressThreads is deliberately larger than 2. Bugs in the queue locks only
-// show up once several goroutines fight for the same lock: with 4 threads a
-// shared node is rarely picked twice, but at 8 threads collisions are common.
+// stressThreads is large enough to trigger node-pool collisions in queue locks.
 const stressThreads = 8
 
 type lockFactory struct {
 	name string
-	// indexed locks take a thread index; the others ignore it.
 	indexed bool
 	new     func(n int) prim.ThreadLock
 }
@@ -73,7 +70,7 @@ func TestSpinLockSmoke(t *testing.T) {
 func TestSpinLockInvalidSize(t *testing.T) {
 	for _, tc := range lockFactories() {
 		if tc.indexed {
-			continue // these ignore the thread count
+			continue
 		}
 		t.Run(tc.name, func(t *testing.T) {
 			for _, n := range []int{0, -1} {
@@ -90,8 +87,7 @@ func TestSpinLockInvalidSize(t *testing.T) {
 	}
 }
 
-// TestSpinLockMutualExclusion checks that no two goroutines are ever inside
-// the critical section at the same time, and that every attempt completes.
+// TestSpinLockMutualExclusion checks mutual exclusion and completion.
 func TestSpinLockMutualExclusion(t *testing.T) {
 	const iters = 500
 
@@ -114,9 +110,7 @@ func TestSpinLockMutualExclusion(t *testing.T) {
 	}
 }
 
-// TestSpinLockCounter checks the data-race half of the proof: counter is an
-// ordinary int protected only by the lock. Run with `go test -race`; a broken
-// lock shows up as a race report or a short count.
+// TestSpinLockCounter checks mutual exclusion via an unatomic counter (run with -race).
 func TestSpinLockCounter(t *testing.T) {
 	const iters = 1000
 
@@ -138,10 +132,7 @@ func TestSpinLockCounter(t *testing.T) {
 	}
 }
 
-// TestCompositeLockNodePool is the white-box companion to the stress tests.
-// CompositeLock hands out nodes from a fixed pool, so a lock that forgets to
-// recycle a node keeps spinning once the pool drains. After all acquisitions
-// complete, no node may still be in use, and only the tail may stay RELEASED.
+// TestCompositeLockNodePool checks that CompositeLock recycles all nodes after use.
 func TestCompositeLockNodePool(t *testing.T) {
 	const iters = 200
 
@@ -183,7 +174,6 @@ func TestCompositeLockNodePool(t *testing.T) {
 		t.Fatal("released node is not the tail; the node pool leaked")
 	}
 
-	// The pool must keep working after it has been cycled this many times.
 	l.Lock(0)
 	counter++
 	l.Unlock(0)

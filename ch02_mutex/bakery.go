@@ -2,19 +2,11 @@ package mutex
 
 import "sync/atomic"
 
-// Bakery is the n-thread Lamport bakery lock from Figure 2.9.
-//
-// Each thread takes a ticket one greater than every label it can currently
-// observe, then waits until no other thread holds a smaller ticket (ties are
-// broken by thread index). It satisfies mutual exclusion, is deadlock-free
-// and starvation-free, and grants the lock in first-come-first-served order.
-//
-// Caveat: maxLabel is a plain scan, not an atomic snapshot. Corollary: this
-// is faithful to the book's sequential-consistency assumption, not a
-// wait-free algorithm on a real machine.
+// Bakery is the n-thread Lamport bakery lock (Figure 2.9).
+// Note: maxLabel is a plain scan, not an atomic snapshot.
 type Bakery struct {
 	n     int
-	flag  []atomic.Bool // choosing: thread is picking a ticket
+	flag  []atomic.Bool
 	label []atomic.Int64
 }
 
@@ -39,13 +31,13 @@ Retry:
 		for j := range b.n {
 			if j != i && b.flag[j].Load() {
 				lj := b.label[j].Load()
-				lose := lj < me || (lj == me && j < i) // smallest (label[j], j) win
+				lose := lj < me || (lj == me && j < i)
 				if lose {
 					continue Retry
 				}
 			}
 		}
-		return // win all
+		return
 	}
 
 }
@@ -53,5 +45,4 @@ Retry:
 // Unlock releases the lock held by thread i.
 func (b *Bakery) Unlock(i int) {
 	b.flag[i].Store(false)
-	// b.label[i].Store(0)
 }

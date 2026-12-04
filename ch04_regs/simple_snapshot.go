@@ -37,7 +37,6 @@ func (s *SimpleSnapshot) Scan() []int {
 	for !prim.EqualStampedArr(oldCopy, newCopy) {
 		oldCopy, newCopy = newCopy, s.collect()
 	}
-	// twice copies are equal => valid snapshot
 	res := make([]int, s.n)
 	for i := range newCopy {
 		res[i] = newCopy[i].Value

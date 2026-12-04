@@ -1,9 +1,6 @@
 package main
 
-// Command mutex runs the Chapter 2 bakery lock with several goroutines and
-// verifies that the protected counter ends up with the expected value.
-//
-//	go run ./examples/mutex
+// Command mutex runs the Chapter 2 bakery lock with concurrent goroutines.
 
 import (
 	"fmt"
@@ -15,14 +12,14 @@ import (
 
 func main() {
 	const (
-		n   = 4     // threads, each with a fixed index in [0, n)
-		per = 10000 // increments per goroutine
+		n   = 4
+		per = 10000
 	)
 
 	lock := mutex.NewBakery(n)
 
 	var (
-		counter int // guarded only by the bakery lock
+		counter int
 		wg      sync.WaitGroup
 	)
 	wg.Add(n)

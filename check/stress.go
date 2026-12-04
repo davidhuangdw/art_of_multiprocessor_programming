@@ -7,12 +7,7 @@ import (
 	"time"
 )
 
-// Stress runs fn in goroutines goroutines, iters times per goroutine.
-//
-// Failures reported from inside a goroutine must use Errorf, never Fatalf:
-// Fatalf calls runtime.Goexit and would skip the WaitGroup bookkeeping.
-// A panic in any goroutine is recovered and reported as a test error together
-// with its stack trace, so the panicking file:line stays visible.
+// Stress runs fn in goroutines goroutines, iters times each, recovering panics.
 func Stress(tb testing.TB, goroutines, iters int, fn func(g int)) {
 	tb.Helper()
 
@@ -38,13 +33,7 @@ func Stress(tb testing.TB, goroutines, iters int, fn func(g int)) {
 	wg.Wait()
 }
 
-// StressTimeout runs Stress in the background and reports a failure if it has
-// not finished within timeout.
-//
-// A deadlocked lock otherwise shows up only as the `go test` timeout, minutes
-// later and without pointing at the lock. The goroutines started by Stress are
-// abandoned on timeout; they are parked inside the lock and do not touch tb
-// again, so the test can finish normally.
+// StressTimeout runs Stress and fails the test if it does not finish within timeout.
 func StressTimeout(tb testing.TB, timeout time.Duration, goroutines, iters int, fn func(g int)) {
 	tb.Helper()
 

@@ -7,10 +7,7 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// LockedStack is the coarse-grained stack: one mutex around a slice.
-//
-// It is the sequential baseline the lock-free stacks are compared against, not
-// an algorithm from the book.
+// LockedStack is a coarse-grained mutex-protected stack.
 type LockedStack struct {
 	mu    sync.Mutex
 	items []int

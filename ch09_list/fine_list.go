@@ -13,13 +13,7 @@ type fNode struct {
 	sync.Mutex
 }
 
-// FineList is the fine-grained sorted list from Chapter 9.
-//
-// Every node has its own lock and the traversal is hand-over-hand: the
-// successor is locked before the predecessor is released, so neighbours are
-// consistent while a node is inspected or spliced.
-//
-// idea: remove/add require lock two-adj nodes first => invariant: node won't be removed during locked
+// FineList is a fine-grained sorted list using hand-over-hand locking.
 type FineList struct {
 	head *fNode
 }
@@ -65,7 +59,6 @@ func (s *FineList) Contains(v int) bool {
 	return cur.key == v
 }
 
-// traverse till pre.key<v && cur.key >=v
 func (s *FineList) traverse(v int) (pre, cur *fNode) {
 	s.head.Lock()
 	pre, cur = s.head, s.head.next

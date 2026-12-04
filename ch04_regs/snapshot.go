@@ -1,19 +1,7 @@
-// Package regs implements the shared-memory register algorithms from
-// Chapter 4, Foundations of Shared Memory.
+// Package regs implements shared-memory register algorithms from Chapter 4.
 package regs
 
-// Snapshot is the interface shared by the snapshot implementations in this
-// chapter.
-//
-// A snapshot holds n registers, each initialized to zero. Update writes one
-// register and Scan returns an atomic view of all n registers. The register
-// index passed to Update must be in [0, n).
-//
-// Scan returns a newly allocated slice of length n that the caller owns.
-//
-// Each index has a single writer: concurrent updates to different indices and
-// concurrent Scan calls are safe, but concurrent Update calls for the same
-// index are not supported.
+// Snapshot holds n single-writer registers and supports atomic Scan.
 type Snapshot interface {
 	Update(i, v int)
 	Scan() []int

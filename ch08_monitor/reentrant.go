@@ -7,10 +7,6 @@ import (
 )
 
 // SimpleReentrantLock is the reentrant lock from Chapter 8.
-//
-// Go has no thread ID, so the owner is an explicit token: a goroutine that
-// already holds the lock may lock it again (the hold count increases) and must
-// unlock it the same number of times.
 type SimpleReentrantLock struct {
 	owner, count int
 	lock         sync.Locker
@@ -27,7 +23,6 @@ func NewSimpleReentrantLock() *SimpleReentrantLock {
 }
 
 // Lock acquires the lock for owner, blocking while another owner holds it.
-// Re-locking from the same owner succeeds immediately.
 func (l *SimpleReentrantLock) Lock(owner int) {
 	l.lock.Lock()
 	defer l.lock.Unlock()
@@ -42,8 +37,7 @@ func (l *SimpleReentrantLock) Lock(owner int) {
 	l.count++
 }
 
-// Unlock releases one level of ownership. It panics if owner does not hold the
-// lock.
+// Unlock releases one level of ownership, panicking if owner does not hold it.
 func (l *SimpleReentrantLock) Unlock(owner int) {
 	l.lock.Lock()
 	defer l.lock.Unlock()

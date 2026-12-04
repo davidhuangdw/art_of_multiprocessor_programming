@@ -7,13 +7,7 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// BoundedQueue is the array-based queue from Chapter 10 with one lock per end.
-//
-// tail is written only under enqLock and head only under deqLock, so the two
-// ends never contend. size is the one value both sides touch, hence atomic; a
-// plain int there would force a single lock again. Each end has its own
-// condition variable, and a wake-up must be signalled while holding the
-// *other* end's lock, otherwise the woken side can miss it.
+// BoundedQueue is a bounded array-based queue with separate head and tail locks.
 type BoundedQueue struct {
 	capacity, head, tail int
 	items                []int
@@ -38,7 +32,7 @@ func NewBoundedQueue(capacity int) *BoundedQueue {
 
 // Enqueue appends v, blocking while the queue is full.
 func (q *BoundedQueue) Enqueue(v int) {
-	q.enqLock.Lock() // ensure single enq
+	q.enqLock.Lock()
 	for int(q.size.Load()) == q.capacity {
 		q.notFull.Wait()
 	}
@@ -47,7 +41,7 @@ func (q *BoundedQueue) Enqueue(v int) {
 	emptyBefore := q.size.Add(1) == 1
 	q.enqLock.Unlock()
 
-	if emptyBefore { // a consumer may be parked on an empty queue
+	if emptyBefore {
 		q.deqLock.Lock()
 		q.notEmpty.Broadcast()
 		q.deqLock.Unlock()
@@ -65,7 +59,7 @@ func (q *BoundedQueue) Dequeue() int {
 	fullBefore := q.size.Add(-1)+1 == int32(q.capacity)
 	q.deqLock.Unlock()
 
-	if fullBefore { // a producer may be parked on a full queue
+	if fullBefore {
 		q.enqLock.Lock()
 		q.notFull.Broadcast()
 		q.enqLock.Unlock()

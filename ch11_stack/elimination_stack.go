@@ -6,24 +6,16 @@ import (
 	"github.com/davidhuangdw/art_of_multiprocessor_programming/prim"
 )
 
-// The pairing rule is the only thing between elimination and a lost or
-// invented value, so it lives in one place. A handoff completes an operation
-// only against the *opposite* kind: a push is done when the partner took its
-// value (nil payload), a pop when the partner handed it one. Two pushes that
-// meet must both fall back to the stack, and so must two poppers.
+// Only opposite operations pair: push expects nil, pop expects a non-nil pointer.
 func pushPaired(other *int) bool { return other == nil }
 func popPaired(other *int) bool  { return other != nil }
 
 // EliminationStack is the elimination backoff stack of Chapter 11 §11.5.
-//
-// Push and Pop try the shared stack first and back off to the arena only when
-// their CAS fails, so elimination answers contention instead of taxing every
-// operation. Arena waits adapt (see rangePolicy).
 type EliminationStack struct {
 	stack      *LockFreeStack
 	arena      *EliminationArray
 	policy     *rangePolicy
-	eliminated atomic.Int64 // diagnostics: pairings served by the arena
+	eliminated atomic.Int64
 }
 
 // NewEliminationStack returns an empty stack.
@@ -52,7 +44,7 @@ func (s *EliminationStack) Push(v int) {
 				s.eliminated.Add(1)
 				return
 			}
-			continue // met another pusher: both fall back
+			continue
 		}
 		s.policy.timeout()
 	}
@@ -72,7 +64,7 @@ func (s *EliminationStack) Pop() (int, bool) {
 				s.eliminated.Add(1)
 				return *other, true
 			}
-			continue // met another popper: both fall back
+			continue
 		}
 		s.policy.timeout()
 	}
